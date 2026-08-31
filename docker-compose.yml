@@ -1,12 +1,16 @@
 services:
   codex-proxy-init:
     image: ghcr.io/icebear0828/codex-proxy:v2.0.66@sha256:32a7055939e10696cf8eda11c933d0c6d60f9cda6bc580008ab1c3a8964d97e4
-    entrypoint: ["/bin/sh", "-ec"]
-    command: |
-      if [ -d /defaults ] && [ -z "$(ls -A /app/config 2>/dev/null)" ]; then
-        cp -r /defaults/. /app/config/
-      fi
-      chown -R node:node /app/data /app/config
+    # The runtime image defaults to node; only this one-shot setup task needs root.
+    user: root
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        if [ -d /defaults ] && [ -z "$(ls -A /app/config 2>/dev/null)" ]; then
+          cp -r /defaults/. /app/config/
+        fi
+        chown -R node:node /app/data /app/config
     volumes:
       - ./data:/app/data
       - ./config:/app/config
