@@ -116,15 +116,14 @@ Linux x64 版には glibc 用と musl 用の TLS native addon が含まれてい
 <summary><h3>方法 3: Docker デプロイ</h3></summary>
 
 ```bash
-mkdir codex-proxy && cd codex-proxy
-curl -O https://raw.githubusercontent.com/icebear0828/codex-proxy/main/docker-compose.yml
-curl -O https://raw.githubusercontent.com/icebear0828/codex-proxy/main/.env.example
+git clone https://github.com/icebear0828/codex-proxy.git
+cd codex-proxy
 cp .env.example .env
-docker compose up -d
+docker compose up --build -d
 # http://localhost:8080 を開いてログイン
 ```
 
-> アカウントデータは `data/` ディレクトリに永続化され、再起動しても失われません。他のコンテナから本サービスへ接続する場合は `localhost` ではなくホストの LAN IP（例: `192.168.x.x:8080`）を使用してください。
+> Compose はローカルのソースコードからイメージをビルドします。アカウントデータは `data/` ディレクトリに永続化され、再起動しても失われません。他のコンテナから本サービスへ接続する場合は `localhost` ではなくホストの LAN IP（例: `192.168.x.x:8080`）を使用してください。
 
 `docker-compose.yml` 内の Watchtower のコメントアウトを解除すると自動更新が有効になります。Docker 内で Ollama 互換ブリッジを有効にする場合は、後述の [Ollama Bridge の設定](#ollama-bridge-の設定) を参照してください。
 

@@ -172,15 +172,14 @@ docker run -d --name codex-proxy --restart unless-stopped \
 需要配置环境变量、自动更新等更多选项时，使用 compose 方式：
 
 ```bash
-mkdir codex-proxy && cd codex-proxy
-curl -O https://raw.githubusercontent.com/icebear0828/codex-proxy/main/docker-compose.yml
-curl -O https://raw.githubusercontent.com/icebear0828/codex-proxy/main/.env.example
+git clone https://github.com/icebear0828/codex-proxy.git
+cd codex-proxy
 cp .env.example .env
-docker compose up -d
+docker compose up --build -d
 # 打开 http://localhost:8080 登录
 ```
 
-> 账号数据保存在 `data/` 文件夹，重启不丢失。其他容器连本服务用宿主机 IP（如 `192.168.x.x:8080`），不要用 `localhost`。
+> Compose 会从本地源码构建镜像。账号数据保存在 `data/` 文件夹，重启不丢失。其他容器连本服务用宿主机 IP（如 `192.168.x.x:8080`），不要用 `localhost`。
 
 取消 `docker-compose.yml` 中 Watchtower 的注释即可自动更新。若要在 Docker 中启用 Ollama 兼容桥接，请参考下方 [Ollama Bridge 配置](#ollama-bridge-配置)。
 
