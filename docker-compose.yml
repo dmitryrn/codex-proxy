@@ -1,4 +1,16 @@
 services:
+  codex-proxy-init:
+    image: ghcr.io/icebear0828/codex-proxy:latest
+    entrypoint: ["/bin/sh", "-ec"]
+    command: |
+      if [ -d /defaults ] && [ -z "$(ls -A /app/config 2>/dev/null)" ]; then
+        cp -r /defaults/. /app/config/
+      fi
+      chown -R node:node /app/data /app/config
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+
   codex-proxy:
     image: ghcr.io/icebear0828/codex-proxy:latest
     # To build from source instead: comment out 'image' above, uncomment 'build' below
@@ -9,7 +21,7 @@ services:
       # Loopback-only on the host by default; change to "${PORT:-8080}:8080"
       # if you intentionally want LAN access.
       - "127.0.0.1:${PORT:-8080}:8080"
-      - "1455:1455"
+      - "127.0.0.1:1455:1455"
       # Optional Ollama-compatible bridge. Enable ollama.enabled and use
       # ollama.host=0.0.0.0 inside the container before uncommenting.
       # Host binding stays loopback-only to avoid exposing the unauthenticated
@@ -18,6 +30,20 @@ services:
     volumes:
       - ./data:/app/data
       - ./config:/app/config
+    depends_on:
+      codex-proxy-init:
+        condition: service_completed_successfully
+    user: node
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m
+    pids_limit: 256
+    cpus: 2.0
+    mem_limit: 1g
     restart: unless-stopped
     # Without an explicit memory limit, Node/V8 sizes its default heap off the
     # *host's* total memory, not this container's. On a shared host that means

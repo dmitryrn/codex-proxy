@@ -107,7 +107,7 @@ describe("loadMergedConfig", () => {
     loadMergedConfig();
     expect(writeFileSync).toHaveBeenCalledWith(
       expect.stringContaining("local.yaml"),
-      expect.stringContaining("proxy_api_key"),
+      expect.stringMatching(/^server:\n  proxy_api_key: (?!pwd\n$)[A-Za-z0-9_-]{43}\n$/),
       "utf-8",
     );
   });
@@ -483,4 +483,3 @@ describe("applyEnvOverrides", () => {
     expect((raw.server as Record<string, unknown>).cors_allow_null_origin).toBe(false);
   });
 });
-

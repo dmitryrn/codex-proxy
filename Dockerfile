@@ -21,25 +21,12 @@ RUN mkdir src && echo '#[allow(dead_code)] fn main(){}' > src/lib.rs && \
 COPY native/ ./
 RUN npm ci && npm run build
 
-# ── Stage 2: Application ────────────────────────────────────────────
-FROM node:20-slim
+# ── Stage 2: Build application ──────────────────────────────────────
+FROM node:20-slim AS app-builder
 
-# The checked-in default is loopback-only for local source installs. Containers
-# need to listen on all interfaces inside the network namespace so published
-# ports and Docker health checks can reach the service.
-ENV CODEX_PROXY_HOST=0.0.0.0
-
-# Proxy version injected at build time via --build-arg PROXY_VERSION=x.y.z
-# Falls back to package.json at runtime if not set.
-ARG PROXY_VERSION=unknown
-ENV PROXY_VERSION=${PROXY_VERSION}
-
-# curl: needed by full-update.ts
-# unzip: needed by full-update.ts to extract Codex.app
-# gosu: needed by entrypoint to drop from root to node user
 # build-essential/python3: needed when better-sqlite3 falls back to node-gyp
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl unzip ca-certificates gosu build-essential python3 && \
+    apt-get install -y --no-install-recommends build-essential python3 && \
     rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -75,13 +62,36 @@ RUN date -u +%Y-%m-%dT%H:%M:%SZ > /app/.docker-build-time
 # 7) Prune dev deps, re-add tsx (needed at runtime by update-checker fork())
 RUN npm prune --omit=dev && npm install --no-save tsx
 
+# ── Stage 3: Runtime ────────────────────────────────────────────────
+FROM node:20-slim
+
+# The checked-in default is loopback-only for local source installs. Containers
+# need to listen on all interfaces inside the network namespace so published
+# ports and container health checks can reach the service.
+ENV CODEX_PROXY_HOST=0.0.0.0
+
+# Proxy version injected at build time via --build-arg PROXY_VERSION=x.y.z
+# Falls back to package.json at runtime if not set.
+ARG PROXY_VERSION=unknown
+ENV PROXY_VERSION=${PROXY_VERSION}
+
+# curl: needed by full-update.ts
+# unzip: needed by full-update.ts to extract Codex.app
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl unzip ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY --from=app-builder --chown=node:node /app /app
+
 EXPOSE 8080 11434
 
-# Ensure data dir exists in the image (bind mount may override at runtime)
-RUN mkdir -p /app/data
-
-# Backup default configs so entrypoint can seed empty bind mounts
-RUN cp -r /app/config /defaults
+# Ensure data dir exists in the image (bind mount may override at runtime) and
+# preserve default config for the one-shot Compose initialization service.
+RUN mkdir -p /app/data && \
+    cp -r /app/config /defaults && \
+    chown -R node:node /app /defaults
 
 COPY docker-entrypoint.sh /
 COPY docker-healthcheck.sh /
@@ -89,6 +99,8 @@ RUN chmod +x /docker-entrypoint.sh /docker-healthcheck.sh
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD /docker-healthcheck.sh
+
+USER node
 
 ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["node", "dist/index.js"]
