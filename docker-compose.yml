@@ -1,6 +1,6 @@
 services:
   codex-proxy-init:
-    image: ghcr.io/icebear0828/codex-proxy:latest
+    image: ghcr.io/icebear0828/codex-proxy:v2.0.66@sha256:32a7055939e10696cf8eda11c933d0c6d60f9cda6bc580008ab1c3a8964d97e4
     entrypoint: ["/bin/sh", "-ec"]
     command: |
       if [ -d /defaults ] && [ -z "$(ls -A /app/config 2>/dev/null)" ]; then
@@ -12,7 +12,7 @@ services:
       - ./config:/app/config
 
   codex-proxy:
-    image: ghcr.io/icebear0828/codex-proxy:latest
+    image: ghcr.io/icebear0828/codex-proxy:v2.0.66@sha256:32a7055939e10696cf8eda11c933d0c6d60f9cda6bc580008ab1c3a8964d97e4
     # To build from source instead: comment out 'image' above, uncomment 'build' below
     # build: .
     extra_hosts:

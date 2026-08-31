@@ -1,14 +1,15 @@
+# ── Pinned Node runtime shared by build stages ────────────────────────
+FROM node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0 AS node-base
+
 # ── Stage 1: Build native TLS addon (Rust → .node) ──────────────────
-FROM rust:1-slim AS native-builder
+FROM rust:1-slim@sha256:81099830a1e1d244607b9a7a30f3ff6ecadc52134a933b4635faba24f52840c9 AS native-builder
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential python3 curl ca-certificates gnupg && \
+    apt-get install -y --no-install-recommends build-essential python3 && \
     rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 20 (needed by napi-rs CLI)
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
-    apt-get install -y --no-install-recommends nodejs && \
-    rm -rf /var/lib/apt/lists/*
+# Use the pinned official Node image rather than a remote setup script.
+COPY --from=node-base /usr/local /usr/local
 
 WORKDIR /native
 
@@ -22,7 +23,7 @@ COPY native/ ./
 RUN npm ci && npm run build
 
 # ── Stage 2: Build application ──────────────────────────────────────
-FROM node:20-slim AS app-builder
+FROM node-base AS app-builder
 
 # build-essential/python3: needed when better-sqlite3 falls back to node-gyp
 RUN apt-get update && \
@@ -59,11 +60,11 @@ RUN cd web && npm run build && cd .. && npx tsc
 # 6) Stamp build time for update-checker (COPY . invalidates cache, so this is always fresh)
 RUN date -u +%Y-%m-%dT%H:%M:%SZ > /app/.docker-build-time
 
-# 7) Prune dev deps, re-add tsx (needed at runtime by update-checker fork())
-RUN npm prune --omit=dev && npm install --no-save tsx
+# 7) Prune dev dependencies. tsx remains because it is a locked runtime dependency.
+RUN npm prune --omit=dev
 
 # ── Stage 3: Runtime ────────────────────────────────────────────────
-FROM node:20-slim
+FROM node-base
 
 # The checked-in default is loopback-only for local source installs. Containers
 # need to listen on all interfaces inside the network namespace so published
