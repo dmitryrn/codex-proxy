@@ -1,6 +1,7 @@
 services:
   codex-proxy-init:
-    image: ghcr.io/icebear0828/codex-proxy:v2.0.66@sha256:32a7055939e10696cf8eda11c933d0c6d60f9cda6bc580008ab1c3a8964d97e4
+    # Reuses the image built from this checkout by the codex-proxy service.
+    image: codex-proxy:local
     # The runtime image defaults to node; only this one-shot setup task needs root.
     user: root
     entrypoint:
@@ -16,9 +17,8 @@ services:
       - ./config:/app/config
 
   codex-proxy:
-    image: ghcr.io/icebear0828/codex-proxy:v2.0.66@sha256:32a7055939e10696cf8eda11c933d0c6d60f9cda6bc580008ab1c3a8964d97e4
-    # To build from source instead: comment out 'image' above, uncomment 'build' below
-    # build: .
+    image: codex-proxy:local
+    build: .
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
