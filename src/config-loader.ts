@@ -1,4 +1,5 @@
 import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs";
+import { randomBytes } from "crypto";
 import { resolve } from "path";
 import yaml from "js-yaml";
 import { getConfigDir, getDataDir } from "./paths.js";
@@ -148,8 +149,9 @@ export function loadMergedConfig(configDir?: string): {
   if (!existsSync(localPath)) {
     try {
       mkdirSync(dataDir, { recursive: true });
-      writeFileSync(localPath, "server:\n  proxy_api_key: pwd\n", "utf-8");
-      console.log("[Config] Created data/local.yaml with default proxy_api_key");
+      const proxyApiKey = randomBytes(32).toString("base64url");
+      writeFileSync(localPath, `server:\n  proxy_api_key: ${proxyApiKey}\n`, "utf-8");
+      console.log("[Config] Created data/local.yaml with a generated proxy_api_key");
     } catch (err) {
       console.warn(`[Config] Failed to create data/local.yaml: ${err instanceof Error ? err.message : err}`);
     }
