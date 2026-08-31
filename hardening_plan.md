@@ -44,17 +44,17 @@ This plan covers the Dockerfile, Docker Compose deployment, and rootless Podman 
 
 ## Priority 3: Make image builds reproducible
 
-1. Pin the deployed GHCR image by immutable digest, not `:latest`.
+1. FIXED: Pin the deployed GHCR image by immutable digest, not `:latest`.
    - Use an explicit release tag for readability plus a digest for immutability.
 
-2. Pin Dockerfile base images by digest.
+2. FIXED: Pin Dockerfile base images by digest.
    - Pin both `rust:1-slim` and `node:20-slim`.
    - Establish a scheduled process for updating pinned digests after vulnerability review.
 
-3. Avoid piping a remote NodeSource shell script into `bash` during builds.
+3. FIXED: Avoid piping a remote NodeSource shell script into `bash` during builds.
    - Prefer the official Node builder image or verify a pinned repository key and package version explicitly.
 
-4. Keep dependency installation deterministic.
+4. FIXED: Keep dependency installation deterministic.
    - Preserve `npm ci` for locked dependencies.
    - Replace `npm install --no-save tsx` in the final stage with a lockfile-controlled runtime dependency or avoid needing `tsx` at runtime.
 
