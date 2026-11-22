@@ -22,9 +22,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      # Loopback-only on the host by default; change to "${PORT:-8080}:8080"
-      # if you intentionally want LAN access.
-      - "127.0.0.1:${PORT:-8080}:8080"
+      # Loopback-only host port used by nice/config.toml.
+      - "127.0.0.1:18080:8080"
       - "127.0.0.1:1455:1455"
       # Optional Ollama-compatible bridge. Enable ollama.enabled and use
       # ollama.host=0.0.0.0 inside the container before uncommenting.
@@ -47,18 +46,9 @@ services:
       - /tmp:rw,nosuid,nodev,noexec,size=64m
     pids_limit: 256
     cpus: 2.0
-    mem_limit: 1g
+    # This rootless host has no writable cgroup-v2 memory controller.
+    # Keep the remaining runtime limits, but do not request an unavailable cap.
     restart: unless-stopped
-    # Without an explicit memory limit, Node/V8 sizes its default heap off the
-    # *host's* total memory, not this container's. On a shared host that means
-    # the process can grow well past what you actually want it to use before
-    # GC gets aggressive, and if the host is memory-constrained that growth can
-    # take the whole machine down before this container ever gets OOM-killed.
-    # Tune both to your host by setting MEM_LIMIT and NODE_OPTIONS in .env:
-    # mem_limit should leave headroom for everything else running there, and
-    # --max-old-space-size should stay comfortably below mem_limit (V8's heap
-    # is only part of the process's RSS).
-    mem_limit: ${MEM_LIMIT:-768m}
     env_file:
       - .env
     environment:

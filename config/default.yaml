@@ -4,12 +4,11 @@ api:
 client:
   profile: codex_cli
   originator: codex_cli_rs
-  app_version: 26.1007.41230
-  build_number: "20324"
+  app_version: 26.1117.41037
+  build_number: "29803"
   platform: darwin
   arch: arm64
   chromium_version: "146"
-
 model:
   default: gpt-6.1-sol
   # Codex host model for POST /v1/images/generations. The client-facing
@@ -26,12 +25,6 @@ model:
   inject_desktop_context: false
   suppress_desktop_directives: false
   allow_client_system_prompt_strategy: false
-  # How user-supplied system prompt is delivered to the Codex backend:
-  #   instructions     - default; user system goes into the top-level `instructions` field
-  #   developer_inline - user system is moved to input[0] as a developer-role message
-  #   system_inline    - user system is moved to input[0] as a system-role message
-  # The two `_inline` modes can bypass Codex backend's built-in base prompt prior
-  # in cases where the `instructions` field is overridden by server-injected context.
   system_prompt_strategy: instructions
   # Sync the official Codex model catalog from the openai/codex repository
   # (no credentials). Failures are silent and fall back to backend fetching.

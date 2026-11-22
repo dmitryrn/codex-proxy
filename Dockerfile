@@ -25,6 +25,8 @@ RUN npm ci && npm run build
 # ── Stage 2: Build application ──────────────────────────────────────
 FROM node-base AS app-builder
 
+ARG PROXY_VERSION=unknown
+
 # build-essential/python3: needed when better-sqlite3 falls back to node-gyp
 RUN apt-get update && \
     apt-get install -y --no-install-recommends build-essential python3 && \
