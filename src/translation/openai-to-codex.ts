@@ -74,7 +74,8 @@ function extractContent(
       if (typeof url !== "string" || url.length === 0) {
         throw new CodexApiError(400, "OpenAI image_url content part is missing its URL");
       }
-      parts.push({ type: "input_image", image_url: url });
+      const detail = typeof imageUrl === "object" ? imageUrl.detail : undefined;
+      parts.push({ type: "input_image", image_url: url, ...(detail !== undefined ? { detail } : {}) });
     }
   }
 

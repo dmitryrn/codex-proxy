@@ -108,7 +108,7 @@ export interface CodexCompactResponse {
 /** Structured content part for multimodal Codex input. */
 export type CodexContentPart =
   | { type: "input_text"; text: string }
-  | { type: "input_image"; image_url: string };
+  | { type: "input_image"; image_url: string; detail?: string };
 
 export type CodexReasoningStatus = "in_progress" | "completed" | "incomplete";
 
