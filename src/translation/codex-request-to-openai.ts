@@ -25,7 +25,7 @@ interface OpenAIMessage {
 interface OpenAIContentPart {
   type: "text" | "image_url";
   text?: string;
-  image_url?: { url: string };
+  image_url?: { url: string; detail?: string };
 }
 
 interface OpenAIToolCall {
@@ -63,7 +63,10 @@ export interface OpenAIChatRequest {
 function contentPartsToOpenAI(parts: CodexContentPart[]): OpenAIContentPart[] {
   return parts.map((p) => {
     if (p.type === "input_text") return { type: "text" as const, text: p.text };
-    return { type: "image_url" as const, image_url: { url: p.image_url } };
+    return {
+      type: "image_url" as const,
+      image_url: { url: p.image_url, ...(p.detail !== undefined ? { detail: p.detail } : {}) },
+    };
   });
 }
 

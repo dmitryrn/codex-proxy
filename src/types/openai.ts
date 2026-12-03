@@ -64,6 +64,9 @@ function normalizeResponsesContentPart(part: unknown): unknown {
 
   if (part.type === "input_image") {
     const imageUrl = part.image_url ?? part.url;
+    if (typeof imageUrl === "string" && part.detail !== undefined) {
+      return { type: "image_url", image_url: { url: imageUrl, detail: part.detail } };
+    }
     return { type: "image_url", image_url: imageUrl };
   }
 
