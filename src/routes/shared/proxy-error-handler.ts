@@ -144,7 +144,7 @@ export function handleCodexApiError(
   }
 
   // 1. Model not supported on this account's plan
-  if (isModelNotSupportedError(err)) {
+  if (isModelNotSupportedError(err) || (err.status === 404 && pool.getEntry(entryId)?.chatgptPlan && err.body.includes('model_not_found'))) {
     if (!modelRetried) {
       console.warn(
         `[${tag}] Account ${entryId} (${email}) | Model "${model}" not supported, trying different account...`,
@@ -238,6 +238,10 @@ export function handleCodexApiError(
   }
 
   // 5. Ban (non-Cloudflare 403)
+  if (err.status === 403 && pool.getEntry(entryId)?.chatgptPlan) {
+    // A plan permission or workspace restriction does not imply a Codex ban.
+    return { action: 'respond', status: 403, message: err.message };
+  }
   if (isBanError(err)) {
     pool.markStatus(entryId, "banned");
     console.warn(

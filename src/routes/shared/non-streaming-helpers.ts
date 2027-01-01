@@ -5,7 +5,8 @@ import type { AccountPool } from "../../auth/account-pool.js";
 import { clearCfChallengeCooldown } from "../../auth/cf-challenge-cooldown.js";
 import { markFallbackUsed } from "../../auth/fallback-state.js";
 import { annotateUsageCost, upstreamModelOf } from "./proxy-handler-utils.js";
-import type { CodexApi, WsPoolContext } from "../../proxy/codex-api.js";
+import type { WsPoolContext } from "../../proxy/codex-api.js";
+import type { PooledApi as CodexApi } from './proxy-handler-utils.js';
 import { CodexApiError } from "../../proxy/codex-api.js";
 import type { CookieJar } from "../../proxy/cookie-jar.js";
 import type { ProxyPool } from "../../proxy/proxy-pool.js";
@@ -291,7 +292,7 @@ export async function retryNonStreamingEmptyResponse(
   releaseAccount(accountPool, currentEntryId, annotateUsageCost(req.model, annotateImageGenOutcome(collectErr.usage, req.expectsImageGen)), released);
   restoreImplicitResumeRequest?.();
 
-  const acquired = acquireAccount(accountPool, req.codexRequest.model, undefined, tag, undefined, req.codexRequest.service_tier);
+  const acquired = acquireAccount(accountPool, req.codexRequest.model, undefined, tag, undefined, req.codexRequest.service_tier, req.allowPlan);
   if (!acquired) {
     return {
       action: "respond",
@@ -301,7 +302,7 @@ export async function retryNonStreamingEmptyResponse(
   }
 
   if (acquired.serviceTier) req.codexRequest.service_tier = acquired.serviceTier;
-  const nextApi = buildCodexApi(
+  const nextApi = acquired.planUpstream ?? buildCodexApi(
     acquired.token,
     acquired.accountId,
     cookieJar,
@@ -328,10 +329,13 @@ export async function retryNonStreamingEmptyResponse(
   const retryStartMs = nowMs();
   try {
     const rawResponse = await withRetry(
-      () => nextApi.createResponse(req.codexRequest, abortSignal, undefined, buildPoolCtx?.(acquired.entryId)),
+      () => nextApi.tag === 'chatgpt-plan'
+        ? nextApi.createResponse(req.codexRequest, abortSignal)
+        : nextApi.createResponse(req.codexRequest, abortSignal, undefined, buildPoolCtx?.(acquired.entryId)),
       { tag },
     );
     recordProxyEgressLog({
+      ...(acquired.planUpstream && { chatgptPlan: true }),
       requestId,
       request: req,
       status: rawResponse.status,
@@ -349,6 +353,7 @@ export async function retryNonStreamingEmptyResponse(
     releaseAccount(accountPool, acquired.entryId, annotateImageGenOutcome(undefined, req.expectsImageGen), released);
     const msg = retryErr instanceof Error ? retryErr.message : "Upstream request failed";
     recordProxyEgressLog({
+      ...(acquired.planUpstream && { chatgptPlan: true }),
       requestId,
       request: req,
       status: retryErr instanceof CodexApiError ? retryErr.status : null,

@@ -18,6 +18,7 @@ export interface StreamTranslatorContext extends StreamCloseContextBase {
 
 /** Data prepared by each route after parsing and translating the request. */
 export interface ProxyRequest {
+  allowPlan?: boolean;
   codexRequest: CodexResponsesRequest;
   model: string;
   isStreaming: boolean;

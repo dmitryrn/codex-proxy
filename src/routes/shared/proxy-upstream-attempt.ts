@@ -12,6 +12,7 @@ import {
 } from "./proxy-rate-limit.js";
 
 export interface ProxyUpstreamAttemptApi {
+  readonly tag?: string;
   createResponse(
     request: CodexResponsesRequest,
     signal: AbortSignal,
@@ -88,6 +89,7 @@ export async function sendProxyUpstreamAttempt(
     { tag, ...retryOptions },
   );
   recordProxyEgressLog({
+    ...(api.tag === 'chatgpt-plan' && { chatgptPlan: true }),
     requestId,
     request,
     status: rawResponse.status,

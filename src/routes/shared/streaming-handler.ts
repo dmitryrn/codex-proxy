@@ -3,7 +3,7 @@ import { stream } from "hono/streaming";
 import type { AccountPool } from "../../auth/account-pool.js";
 import { clearCfChallengeCooldown } from "../../auth/cf-challenge-cooldown.js";
 import type { ChainAdvanceTicket, SessionAffinityMap } from "../../auth/session-affinity.js";
-import type { CodexApi } from "../../proxy/codex-api.js";
+import type { PooledApi as CodexApi } from './proxy-handler-utils.js';
 import { recordStreamCloseEvent } from "../../logs/stream-close-event.js";
 import { updateLogEntry } from "../../logs/entry.js";
 import { calculateLogMetrics } from "../../logs/metrics.js";

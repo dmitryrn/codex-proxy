@@ -31,6 +31,9 @@ import { createResponsesRoutes } from "@src/routes/responses.js";
 import { createModelRoutes } from "@src/routes/models.js";
 import { createWebRoutes } from "@src/routes/web.js";
 import { AccountPool } from "@src/auth/account-pool.js";
+import { ChatGPTPlanUpstream } from '@src/proxy/chatgpt-plan-upstream.js';
+import type { ChatGPTPlan } from '@src/auth/chatgpt-plan.js';
+import { AccountQueryService } from '@src/services/account-query.js';
 import { CookieJar } from "@src/proxy/cookie-jar.js";
 import { ProxyPool } from "@src/proxy/proxy-pool.js";
 import { loadStaticModels } from "@src/models/model-store.js";
@@ -81,9 +84,43 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   ctx.cookieJar.destroy();
   ctx.proxyPool.destroy();
   ctx.accountPool.destroy();
+});
+
+it('rotates an ordinary model across Codex and a personal plan while isolating plan credentials', async () => {
+  const pool = ctx.accountPool;
+  const plan = { status: () => ({ connected: true, email: 'plan@example.org' }), access: async () => 'plan-token' } as ChatGPTPlan;
+  pool.attachPlan(plan, new ChatGPTPlanUpstream(plan));
+  pool.setRotationStrategy('round_robin');
+  const send = vi.fn(async (_url: string, _init: RequestInit) => new Response(makeTransportResponse(buildTextStreamChunks('resp_plan', 'Plan')).body));
+  vi.stubGlobal('fetch', send);
+  const run = async (id: string) => {
+    const r = await ctx.app.request('http://127.0.0.1:18080/v1/responses', {
+      method: 'POST', headers: { Authorization: `Bearer ${pool.getProxyApiKey()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(defaultBody({ model: 'gpt-5.4', prompt_cache_key: id, stream: false })),
+    });
+    expect(r.status).toBe(200);
+    return r.text();
+  };
+  expect(await run('one')).toContain('Hello from responses!');
+  expect(await run('two')).toContain('Plan');
+  expect(send.mock.calls[0][0]).toBe('https://api.openai.com/v1/responses');
+  expect(pool.getAccounts().find(a => a.chatgptPlan)?.usage.request_count).toBe(1);
+  expect(new AccountQueryService(pool).exportFull()).toHaveLength(1);
+  const codex = pool.getAccounts().find(a => !a.chatgptPlan)!;
+  pool.markStatus(codex.id, 'disabled');
+  expect(pool.acquire()).toBeNull();
+  expect((await responsesRequest(defaultBody({ stream: false }))).status).not.toBe(200);
+  expect(send).toHaveBeenCalledTimes(1);
+  pool.markStatus(codex.id, 'active');
+  pool.setRotationStrategy('sticky');
+  pool.getEntry(codex.id)!.usage.last_used = null;
+  send.mockResolvedValueOnce(Response.json({ error: { code: 'model_not_found' } }, { status: 404 }));
+  expect(await run('missing-model')).toContain('Hello from responses!');
+  expect(send).toHaveBeenCalledTimes(2);
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 import type { AccountPool } from "../../auth/account-pool.js";
-import type { CodexApi } from "../../proxy/codex-api.js";
+import type { PooledApi as CodexApi } from './proxy-handler-utils.js';
 import type { CookieJar } from "../../proxy/cookie-jar.js";
 import type { ProxyPool } from "../../proxy/proxy-pool.js";
 import { releaseAccount } from "./account-acquisition.js";
@@ -30,6 +30,7 @@ export type ProxyErrorRetryTransitionResult =
 
 export interface ApplyProxyErrorRetryTransitionOptions {
   accountPool: AccountPool;
+  allowPlan?: boolean;
   entryId: string;
   model: string;
   serviceTier?: string | null;
@@ -80,6 +81,7 @@ export function applyProxyErrorRetryTransition(
   const nextModelRetried = decision.markModelRetried ? true : modelRetried;
 
   const fallbackRetry = prepareProxyFallbackAccountRetry({
+    ...(options.allowPlan && { allowPlan: true }),
     accountPool,
     model,
     serviceTier,

@@ -37,7 +37,7 @@ export class AccountQueryService {
       const idSet = new Set(ids);
       entries = entries.filter((e) => idSet.has(e.id));
     }
-    return entries;
+    return entries.filter(entry => !entry.chatgptPlan);
   }
 
   exportMinimal(

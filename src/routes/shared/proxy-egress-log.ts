@@ -3,6 +3,7 @@ import type { ProxyRequest } from "./proxy-handler-types.js";
 import { upstreamModelOf } from "./proxy-handler-utils.js";
 
 export interface RecordProxyEgressLogOptions {
+  chatgptPlan?: boolean;
   requestId: string;
   request: ProxyRequest;
   status: number | null;
@@ -19,9 +20,9 @@ export function recordProxyEgressLog(options: RecordProxyEgressLogOptions): void
     requestId: options.requestId,
     direction: "egress",
     method: "POST",
-    path: "/codex/responses",
+    path: options.chatgptPlan ? '/v1/responses' : '/codex/responses',
     model: upstreamModelOf(options.request),
-    provider: "codex",
+    provider: options.chatgptPlan ? 'chatgpt-plan' : 'codex',
     account: options.account,
     fallback: options.fallback,
     status: options.status,
@@ -31,7 +32,7 @@ export function recordProxyEgressLog(options: RecordProxyEgressLogOptions): void
     request: {
       model: options.request.codexRequest.model,
       stream: options.request.codexRequest.stream,
-      useWebSocket: options.request.codexRequest.useWebSocket,
+      useWebSocket: options.chatgptPlan ? false : options.request.codexRequest.useWebSocket,
       ...(options.request.codexRequest.reasoning
         ? { reasoning: options.request.codexRequest.reasoning }
         : {}),

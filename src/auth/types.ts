@@ -61,6 +61,7 @@ export interface AccountUsage {
 }
 
 export interface AccountEntry {
+  chatgptPlan?: boolean;
   id: string;
   token: string;
   refreshToken: string | null;
@@ -90,6 +91,7 @@ export interface AccountEntry {
 
 /** Public info (no token) */
 export interface AccountInfo {
+  chatgptPlan?: boolean;
   id: string;
   email: string | null;
   accountId: string | null;
@@ -165,6 +167,7 @@ export interface CodexQuota {
 
 /** Returned by acquire() */
 export interface AcquiredAccount {
+  planUpstream?: import('../proxy/chatgpt-plan-upstream.js').ChatGPTPlanUpstream;
   /** Set when account selection downgraded the requested service tier. */
   serviceTier?: "default";
   entryId: string;

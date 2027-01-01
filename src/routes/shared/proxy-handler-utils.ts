@@ -1,4 +1,5 @@
 import { CodexApi } from "../../proxy/codex-api.js";
+export type PooledApi = CodexApi | import('../../proxy/chatgpt-plan-upstream.js').ChatGPTPlanUpstream;
 import type { CookieJar } from "../../proxy/cookie-jar.js";
 import type { CodexFingerprintMode } from "../../auth/types.js";
 import type { ProxyPool } from "../../proxy/proxy-pool.js";

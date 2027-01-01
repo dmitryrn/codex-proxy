@@ -73,7 +73,7 @@ export class AccountLifecycle {
     }
   }
 
-  acquire(options?: { model?: string; serviceTier?: string | null; excludeIds?: string[]; preferredEntryId?: string }): AcquiredAccount | null {
+  acquire(options?: { model?: string; serviceTier?: string | null; excludeIds?: string[]; preferredEntryId?: string; allowPlan?: boolean }): AcquiredAccount | null {
     const nowMs = Date.now();
     const now = new Date(nowMs);
 
@@ -92,6 +92,7 @@ export class AccountLifecycle {
     const available = entries.filter(
       (a) =>
         a.status === "active" &&
+        (!a.chatgptPlan || options?.allowPlan === true) &&
         this.slotCount(a.id) < maxConcurrent &&
         (!excludeSet || !excludeSet.has(a.id)) &&
         !isCfChallengeCooldownActive(a.id) &&
@@ -106,6 +107,7 @@ export class AccountLifecycle {
       if (preferredPlans.length > 0) {
         const planSet = new Set(preferredPlans);
         const matched = available.filter((a) => {
+          if (a.chatgptPlan) return true;
           if (!a.planType) return false;
           if (planSet.has(a.planType)) return true;
           return !isPlanFetched(a.planType);
@@ -223,6 +225,7 @@ export class AccountLifecycle {
 
     const available = entries.filter(
       (a: AccountEntry) =>
+        !a.chatgptPlan &&
         a.status === "active" &&
         this.slotCount(a.id) < maxConcurrent &&
         a.planType &&

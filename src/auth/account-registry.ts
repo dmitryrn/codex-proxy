@@ -102,6 +102,7 @@ export class AccountRegistry {
     token: string,
     refreshToken?: string | null,
     metadata?: Partial<CodexTokenMetadata>,
+    chatgptPlan = false,
   ): string {
     const tokenAccountId = extractChatGptAccountId(token);
     const profile = extractUserProfile(token);
@@ -115,6 +116,7 @@ export class AccountRegistry {
       : metadata?.accountIdSource ?? null;
 
     for (const existing of this.accounts.values()) {
+      if (Boolean(existing.chatgptPlan) !== chatgptPlan) continue;
       const sameAccountUser = Boolean(
         accountId &&
         existing.accountId === accountId &&
@@ -139,13 +141,16 @@ export class AccountRegistry {
       existing.accountIdSource = accountIdSource ?? existing.accountIdSource ?? null;
       existing.userId = userId ?? existing.userId;
       existing.planType = planType ?? existing.planType;
-      existing.status = isTokenExpired(token) ? "expired" : "active";
+      if (!chatgptPlan || existing.status === 'expired') {
+        existing.status = !chatgptPlan && isTokenExpired(token) ? 'expired' : 'active';
+      }
       this.persistNow();
       return existing.id;
     }
 
     const id = randomBytes(8).toString("hex");
     const entry: AccountEntry = {
+      ...(chatgptPlan && { chatgptPlan: true }),
       id,
       token,
       refreshToken: refreshToken ?? null,
@@ -158,7 +163,7 @@ export class AccountRegistry {
       codexFingerprintMode: "off",
       planType,
       proxyApiKey: "codex-proxy-" + randomBytes(24).toString("hex"),
-      status: isTokenExpired(token) ? "expired" : "active",
+      status: !chatgptPlan && isTokenExpired(token) ? "expired" : "active",
       usage: {
         request_count: 0,
         input_tokens: 0,
@@ -649,7 +654,7 @@ export class AccountRegistry {
   // ── Internal ──────────────────────────────────────────────────────
 
   refreshStatus(entry: AccountEntry, now: Date): void {
-    if (entry.status === "active" && isTokenExpired(entry.token)) {
+    if (!entry.chatgptPlan && entry.status === "active" && isTokenExpired(entry.token)) {
       entry.status = "expired";
     }
 
@@ -724,6 +729,7 @@ export class AccountRegistry {
     const payload = decodeJwtPayload(entry.token);
     const exp = payload?.exp;
     const info: AccountInfo = {
+      ...(entry.chatgptPlan && { chatgptPlan: true }),
       id: entry.id,
       email: entry.email,
       accountId: entry.accountId,

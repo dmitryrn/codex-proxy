@@ -361,7 +361,7 @@ export function AccountCard({ account, index, onDelete, proxies, onProxyChange, 
             />
           )}
           <AccountCardStatusBadge className={statusCls}>{t(statusKey as TranslationKey)}</AccountCardStatusBadge>
-          {onRefreshQuota && (
+          {onRefreshQuota && !account.chatgptPlan && (
             <AccountCardRefreshButton refreshing={quotaRefreshing} title={t("refreshQuota")} onClick={handleRefreshQuota} />
           )}
           <button
@@ -393,7 +393,7 @@ export function AccountCard({ account, index, onDelete, proxies, onProxyChange, 
         />
       </AccountCardStats>
 
-      <label class="flex items-center justify-between gap-3 text-[0.78rem] mt-3 pt-3 border-t border-slate-100 dark:border-border-dark">
+      {account.chatgptPlan ? <p class="mt-3 text-xs text-slate-500 dark:text-text-dim">ChatGPT plan · Local usage only. Codex quota unavailable.</p> : <label class="flex items-center justify-between gap-3 text-[0.78rem] mt-3 pt-3 border-t border-slate-100 dark:border-border-dark">
         <span>
           <span class="block text-slate-500 dark:text-text-dim">{t("codexSessionConvergence")}</span>
           <span class="block text-[0.65rem] text-slate-400 dark:text-text-dim/70">{t("codexSessionConvergenceHint")}</span>
@@ -406,10 +406,10 @@ export function AccountCard({ account, index, onDelete, proxies, onProxyChange, 
           onChange={(event) => void handleFingerprintModeChange(event.currentTarget)}
           class="size-4 rounded border-gray-300 text-primary focus:ring-primary/50 disabled:opacity-40"
         />
-      </label>
+      </label>}
 
       {/* Proxy selector */}
-      {proxies && onProxyChange && (
+      {!account.chatgptPlan && proxies && onProxyChange && (
         <div class="flex min-w-0 items-center justify-between gap-3 text-[0.78rem] mt-2 pt-2 border-t border-slate-100 dark:border-border-dark">
           <span class="shrink-0 text-slate-500 dark:text-text-dim">{t("proxyAssignment")}</span>
           <select

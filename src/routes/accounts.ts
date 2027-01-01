@@ -269,6 +269,7 @@ export function createAccountRoutes(pool: AccountPool, scheduler: RefreshSchedul
   app.get("/auth/accounts/:id/quota", async (c) => {
     const id = c.req.param("id");
     const entry = pool.getEntry(id);
+    if (entry?.chatgptPlan) return c.json({ error: 'Codex quota unavailable for ChatGPT plan' }, 409);
     if (!entry) { c.status(404); return c.json({ error: "Account not found" }); }
     if (entry.status !== "active") { c.status(409); return c.json({ error: `Account is ${entry.status}, cannot query quota` }); }
     try {
@@ -304,6 +305,7 @@ export function createAccountRoutes(pool: AccountPool, scheduler: RefreshSchedul
   app.get("/auth/accounts/:id/reset-credits", async (c) => {
     const id = c.req.param("id");
     const entry = pool.getEntry(id);
+    if (entry?.chatgptPlan) return c.json({ error: 'Codex credits unavailable for ChatGPT plan' }, 409);
     if (!entry) { c.status(404); return c.json({ error: "Account not found" }); }
     if (entry.status !== "active") { c.status(409); return c.json({ error: `Account is ${entry.status}, cannot query reset credits` }); }
     try {
@@ -333,6 +335,7 @@ export function createAccountRoutes(pool: AccountPool, scheduler: RefreshSchedul
   app.post("/auth/accounts/:id/reset-credits/consume", async (c) => {
     const id = c.req.param("id");
     const entry = pool.getEntry(id);
+    if (entry?.chatgptPlan) return c.json({ error: 'Codex credits unavailable for ChatGPT plan' }, 409);
     if (!entry) { c.status(404); return c.json({ error: "Account not found" }); }
     if (entry.status !== "active") { c.status(409); return c.json({ error: `Account is ${entry.status}, cannot consume reset credits` }); }
 

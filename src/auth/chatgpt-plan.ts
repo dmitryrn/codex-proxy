@@ -31,8 +31,9 @@ async function exchange(fields: Record<string, string>) {
   return result;
 }
 
-// One personal connection, deliberately outside account rotation and exports.
+// The pool uses a reference to this personal connection; it never exports its credentials.
 export class ChatGPTPlan {
+  onConnectionChange?: () => void;
   private current?: Profile;
   private pending?: { state: string; nonce: string; verifier: string; redirect: string; until: number };
   private refreshing?: Promise<string>;
@@ -91,6 +92,7 @@ export class ChatGPTPlan {
       || previous !== this.current || this.pending) return false;
     this.save({ client, subject: payload.sub, email: typeof payload.email === 'string' ? payload.email : undefined,
       access: t.access_token, refresh: t.refresh_token, expires: Date.now() + t.expires_in * 1000 });
+    this.onConnectionChange?.();
     return true;
   }
 
@@ -114,6 +116,7 @@ export class ChatGPTPlan {
     const p = this.current;
     if (!p) return true;
     this.save();
+    this.onConnectionChange?.();
     return fetch(`${issuer}/api/accounts/oauth/revoke`, { method: 'POST', redirect: 'error',
       body: new URLSearchParams({ token: p.refresh, token_type_hint: 'refresh_token', client_id: p.client }),
       signal: AbortSignal.timeout(8000) }).then(r => r.ok, () => false);

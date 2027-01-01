@@ -182,7 +182,9 @@ export async function startServer(options?: StartOptions): Promise<ServerHandle>
   if (!cfg.providers.custom.chatgpt) {
     const plan = new ChatGPTPlan(getDataDir());
     app.route('/auth/chatgpt', planRoutes(plan));
-    adapters.set('chatgpt', new ChatGPTPlanUpstream(plan));
+    const upstream = new ChatGPTPlanUpstream(plan, () => accountPool.getAllEntries().some(e => e.chatgptPlan && e.status === 'active'));
+    accountPool.attachPlan(plan, upstream);
+    adapters.set('chatgpt', upstream);
   }
   if (cfg.providers.openai) {
     adapters.set(

@@ -31,6 +31,24 @@ export interface PersistenceHealth {
 }
 
 export class AccountPool {
+  private plan?: import('./chatgpt-plan.js').ChatGPTPlan;
+  private planUpstream?: AcquiredAccount['planUpstream'];
+
+  attachPlan(plan: import('./chatgpt-plan.js').ChatGPTPlan, upstream: NonNullable<AcquiredAccount['planUpstream']>): void {
+    this.plan = plan;
+    this.planUpstream = upstream;
+    plan.onConnectionChange = () => {
+      const status = plan.status();
+      const existing = this.getAllEntries().find(e => e.chatgptPlan);
+      if (!status.connected) {
+        if (existing) this.registry.removeAccount(existing.id);
+        return;
+      }
+      // Only a local reference goes into accounts.sqlite. OAuth secrets stay in the private plan file.
+      this.registry.addAccount('chatgpt-plan', null, { email: status.email ?? 'ChatGPT plan', planType: 'chatgpt' }, true);
+    };
+    plan.onConnectionChange();
+  }
   private registry: AccountRegistry;
   private lifecycle: AccountLifecycle;
   private persistenceHealth: PersistenceLoadHealth | null = null;
@@ -89,8 +107,10 @@ export class AccountPool {
 
   // ── Lifecycle (acquire/release) ───────────────────────────────────
 
-  acquire(options?: { model?: string; serviceTier?: string | null; excludeIds?: string[]; preferredEntryId?: string }): AcquiredAccount | null {
-    return this.lifecycle.acquire(options);
+  acquire(options?: { model?: string; serviceTier?: string | null; excludeIds?: string[]; preferredEntryId?: string; allowPlan?: boolean }): AcquiredAccount | null {
+    const acquired = this.lifecycle.acquire(options?.allowPlan && !this.planUpstream ? { ...options, allowPlan: false } : options);
+    if (acquired && this.registry.getEntry(acquired.entryId)?.chatgptPlan) acquired.planUpstream = this.planUpstream;
+    return acquired;
   }
 
   release(
@@ -151,9 +171,12 @@ export class AccountPool {
   }
 
   removeAccount(id: string): boolean {
+    const plan = this.registry.getEntry(id)?.chatgptPlan;
     this.lifecycle.clearLock(id);
     this.evictWsPool(id);
-    return this.registry.removeAccount(id);
+    const removed = this.registry.removeAccount(id);
+    if (removed && plan) void this.plan?.disconnect().catch(() => console.warn('ChatGPT disconnect failed'));
+    return removed;
   }
 
   updateToken(entryId: string, newToken: string, refreshToken?: string): void {
@@ -292,6 +315,7 @@ export class AccountPool {
 
   /** @deprecated Use removeAccount() instead. */
   clearToken(): void {
+    if (this.plan) void this.plan.disconnect().catch(() => console.warn('ChatGPT disconnect failed'));
     this.lifecycle.clearAllLocks();
     this.registry.clearToken();
   }

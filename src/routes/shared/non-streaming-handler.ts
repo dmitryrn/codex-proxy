@@ -1,7 +1,8 @@
 import type { Context } from "hono";
 import type { StatusCode } from "hono/utils/http-status";
 import { CodexApiError } from "../../proxy/codex-api.js";
-import type { CodexApi, WsPoolContext } from "../../proxy/codex-api.js";
+import type { WsPoolContext } from "../../proxy/codex-api.js";
+import type { PooledApi as CodexApi } from './proxy-handler-utils.js';
 import type { AccountPool } from "../../auth/account-pool.js";
 import type { CookieJar } from "../../proxy/cookie-jar.js";
 import type { ProxyPool } from "../../proxy/proxy-pool.js";

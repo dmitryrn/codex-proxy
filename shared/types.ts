@@ -40,6 +40,7 @@ export interface QuotaWarning {
 }
 
 export interface Account {
+  chatgptPlan?: boolean;
   id: string;
   email: string;
   label?: string;

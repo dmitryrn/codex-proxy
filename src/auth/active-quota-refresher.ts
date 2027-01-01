@@ -87,7 +87,7 @@ export class ActiveQuotaRefresher {
       const entries = this.pool.getAllEntries();
 
       for (const entry of entries) {
-        if (entry.status !== "active") continue;
+        if (entry.status !== "active" || entry.chatgptPlan) continue;
 
         // Condition 1: Account is marked as limit_reached (locked in black-hole).
         // Condition 1b: Fix #730 — used_percent>=100 even if limit_reached not yet

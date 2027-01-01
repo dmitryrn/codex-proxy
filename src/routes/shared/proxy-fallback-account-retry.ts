@@ -1,5 +1,5 @@
 import type { AccountPool } from "../../auth/account-pool.js";
-import type { CodexApi } from "../../proxy/codex-api.js";
+import type { PooledApi as CodexApi } from './proxy-handler-utils.js';
 import type { CookieJar } from "../../proxy/cookie-jar.js";
 import type { ProxyPool } from "../../proxy/proxy-pool.js";
 import { markFallbackUsed } from "../../auth/fallback-state.js";
@@ -27,6 +27,7 @@ export type ProxyFallbackAccountRetryResult =
 
 export interface PrepareProxyFallbackAccountRetryOptions {
   accountPool: AccountPool;
+  allowPlan?: boolean;
   model: string;
   serviceTier?: string | null;
   triedEntryIds: string[];
@@ -65,7 +66,7 @@ export function prepareProxyFallbackAccountRetry(
     return fallbackPlan;
   }
 
-  const retry = acquireAccount(accountPool, model, excludeEntryIds, tag, undefined, serviceTier);
+  const retry = acquireAccount(accountPool, model, excludeEntryIds, tag, undefined, serviceTier, options.allowPlan);
   if (!retry) {
     return {
       action: "respond",
@@ -76,7 +77,7 @@ export function prepareProxyFallbackAccountRetry(
   }
   markFallbackUsed();
 
-  const api = buildCodexApi(
+  const api = retry.planUpstream ?? buildCodexApi(
     retry.token,
     retry.accountId,
     cookieJar,

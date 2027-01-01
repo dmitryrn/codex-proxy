@@ -27,7 +27,7 @@ function PlanLogin() {
   }
   return <div class="space-y-3 rounded-2xl border border-gray-200 p-5 dark:border-border-dark dark:bg-card-dark">
     <h3 class="text-sm font-semibold">ChatGPT plan {status?.connected && `· ${status.email ?? 'Connected'}`}</h3>
-    <p class="text-xs text-slate-500 dark:text-text-dim">Use your personal plan with the model prefix <code>chatgpt:</code>. Separate from the Codex pool and quota dashboard.</p>
+    <p class="text-xs text-slate-500 dark:text-text-dim">Your personal plan joins account rotation for compatible requests to 127.0.0.1 with a master key. Use <code>chatgpt:</code> to select it directly. Codex quota lookup is unavailable.</p>
     {status ? <form action="/auth/chatgpt/start" method="post" target="_blank" rel="noopener">
       <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">{status.connected ? 'Reconnect ChatGPT' : 'Sign in with ChatGPT'}</button>
       {status.connected && <button type="button" class="ml-4 text-sm" onClick={disconnect}>Disconnect</button>}

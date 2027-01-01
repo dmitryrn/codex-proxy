@@ -149,7 +149,7 @@ export class KeepaliveScheduler {
       const cfg = getConfig().account_keepalive;
       const { concurrency, per_account_delay_ms } = cfg;
 
-      const accounts = this.pool.getAllEntries().filter((a) => a.status === "active" && a.token);
+      const accounts = this.pool.getAllEntries().filter((a) => !a.chatgptPlan && a.status === "active" && a.token);
       const results: AccountKeepaliveResult[] = [];
 
       // Process in batches of `concurrency` with a stagger delay between batches

@@ -191,7 +191,13 @@ export async function handleProxyRequest(options: HandleProxyRequestOptions): Pr
   }
 
   // Single acquire call — preferredEntryId is a hint, not a hard requirement
-  let acquired = acquireAccount(accountPool, req.codexRequest.model, undefined, fmt.tag, sessionContext.preferredEntryId ?? undefined, req.codexRequest.service_tier);
+  req.allowPlan = c.get('authRole') === 'master' && new URL(c.req.url).hostname === '127.0.0.1'
+    && !req.expectsImageGen && !sessionContext.explicitPrevRespId && !c.req.path.endsWith('/review')
+    && !req.codexRequest.tools?.some(tool => !tool || typeof tool !== 'object' || !('type' in tool)
+      || !['function', 'custom', 'namespace', 'web_search'].includes(String(tool.type)));
+  const select = (excluded?: string[]) => acquireAccount(accountPool, req.codexRequest.model, excluded, fmt.tag,
+    sessionContext.preferredEntryId ?? undefined, req.codexRequest.service_tier, req.allowPlan);
+  let acquired = select();
   if (!acquired) {
     return respondNoAccountOrFallback(options, req, fmt, tierRestricted);
   }
@@ -204,7 +210,7 @@ export async function handleProxyRequest(options: HandleProxyRequestOptions): Pr
   for (;;) {
     if (!acquired) return respondNoAccountOrFallback(options, req, fmt, tierRestricted);
     const entry = accountPool.getEntry(acquired.entryId);
-    if (entry?.quotaVerifyRequired) {
+    if (entry?.quotaVerifyRequired && !entry.chatgptPlan) {
       const verifyingEntryId = acquired.entryId;
       console.log(`[${fmt.tag}] 🔍 Account ${verifyingEntryId} (${entry.email ?? "?"}) requires quota verification due to local reset. Syncing with upstream...`);
       try {
@@ -230,7 +236,7 @@ export async function handleProxyRequest(options: HandleProxyRequestOptions): Pr
             return respondNoAccountOrFallback(options, req, fmt, tierRestricted);
           }
 
-          acquired = acquireAccount(accountPool, req.codexRequest.model, verifiedExcludeIds, fmt.tag, sessionContext.preferredEntryId ?? undefined, req.codexRequest.service_tier);
+          acquired = select(verifiedExcludeIds);
           if (!acquired) {
             return respondNoAccountOrFallback(options, req, fmt, tierRestricted);
           }
@@ -275,7 +281,7 @@ export async function handleProxyRequest(options: HandleProxyRequestOptions): Pr
       tag: fmt.tag,
     });
   }
-  let codexApi = buildCodexApi(
+  let codexApi = acquired.planUpstream ?? buildCodexApi(
     acquired.token,
     acquired.accountId,
     cookieJar,
@@ -310,7 +316,7 @@ export async function handleProxyRequest(options: HandleProxyRequestOptions): Pr
     acquiredEntryId: entryId,
   });
   implicitResume.logSkippedWarnings();
-  implicitResume.activate();
+  if (!acquired.planUpstream) implicitResume.activate();
 
   const diagnostics = logRequestDiagnostics({
     tag: fmt.tag,
@@ -586,6 +592,7 @@ export async function handleProxyRequest(options: HandleProxyRequestOptions): Pr
 
           const errorRetryTransition = applyProxyErrorRetryTransition({
             accountPool, entryId,
+            allowPlan: req.allowPlan,
             model: req.codexRequest.model,
             serviceTier: req.codexRequest.service_tier,
             triedEntryIds, tag: fmt.tag,
