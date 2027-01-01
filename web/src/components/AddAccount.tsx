@@ -3,6 +3,39 @@ import { useT } from "../../../shared/i18n/context";
 import type { TranslationKey } from "../../../shared/i18n/translations";
 import type { AntigravitySupportedModel } from "../../../shared/hooks/use-accounts";
 
+function PlanLogin() {
+  const [status, setStatus] = useState<{ connected: boolean; email?: string }>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const refresh = async () => {
+      try {
+        const response = await fetch('/auth/chatgpt');
+        if (response.ok) setStatus(await response.json());
+      } catch { setError('Unable to check ChatGPT connection.'); }
+    };
+    void refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+  async function disconnect() {
+    try {
+      const res = await fetch('/auth/chatgpt', { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setStatus({ connected: false });
+      setError((await res.json()).revoked ? '' : 'Disconnected locally. Revoke access in ChatGPT settings.');
+    } catch { setError('Unable to disconnect ChatGPT.'); }
+  }
+  return <div class="space-y-3 rounded-2xl border border-gray-200 p-5 dark:border-border-dark dark:bg-card-dark">
+    <h3 class="text-sm font-semibold">ChatGPT plan {status?.connected && `· ${status.email ?? 'Connected'}`}</h3>
+    <p class="text-xs text-slate-500 dark:text-text-dim">Use your personal plan with the model prefix <code>chatgpt:</code>. Separate from the Codex pool and quota dashboard.</p>
+    {status ? <form action="/auth/chatgpt/start" method="post" target="_blank" rel="noopener">
+      <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">{status.connected ? 'Reconnect ChatGPT' : 'Sign in with ChatGPT'}</button>
+      {status.connected && <button type="button" class="ml-4 text-sm" onClick={disconnect}>Disconnect</button>}
+    </form> : <p class="text-xs">Requires the local dashboard at http://127.0.0.1 with its proxy port.</p>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
 interface AddAccountProps {
   visible: boolean;
   onCancel: () => void;
@@ -250,6 +283,7 @@ export function AddAccount({
             </div>
           </div>
 
+          <PlanLogin />
           <div class="rounded-2xl border border-violet-200 bg-white shadow-sm dark:border-violet-900/60 dark:bg-card-dark">
             <div class="flex items-start gap-3 border-b border-violet-100 px-5 py-4 dark:border-violet-900/40">
               <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-sm font-bold text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">✦</span>

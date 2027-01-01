@@ -28,6 +28,9 @@ const ALLOWED_EXACT = new Set([
   "/auth/dashboard-login",
   "/auth/dashboard-logout",
   "/auth/dashboard-status",
+  // The browser returns cross-site without the Strict dashboard cookie.
+  // The callback checks the one-time OAuth state and exact redirect URI.
+  "/auth/chatgpt/callback",
 ]);
 /** GET-only paths allowed (HTML shell must load to render login form). */
 const ALLOWED_GET_EXACT = new Set(["/"]);

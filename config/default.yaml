@@ -4,8 +4,8 @@ api:
 client:
   profile: codex_cli
   originator: codex_cli_rs
-  app_version: 26.1209.21633
-  build_number: "38623"
+  app_version: 26.1218.102019
+  build_number: "49173"
   platform: darwin
   arch: arm64
   chromium_version: "146"

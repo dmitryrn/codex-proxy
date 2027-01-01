@@ -6,6 +6,10 @@ import { serve } from "@hono/node-server";
 import { loadConfig, loadFingerprint, getConfig, hasLocalOverride } from "./config.js";
 import { initContext } from "./context.js";
 import { AccountPool } from "./auth/account-pool.js";
+import { ChatGPTPlan } from './auth/chatgpt-plan.js';
+import { ChatGPTPlanUpstream } from './proxy/chatgpt-plan-upstream.js';
+import { planRoutes } from './routes/chatgpt-plan.js';
+import { getDataDir } from './paths.js';
 import { RefreshScheduler } from "./auth/refresh-scheduler.js";
 import { KeepaliveScheduler } from "./auth/keepalive-scheduler.js";
 
@@ -175,6 +179,11 @@ export async function startServer(options?: StartOptions): Promise<ServerHandle>
     maxPerAccount: cfg.ws_pool.max_per_account,
   });
   const adapters = new Map<string, UpstreamAdapter>();
+  if (!cfg.providers.custom.chatgpt) {
+    const plan = new ChatGPTPlan(getDataDir());
+    app.route('/auth/chatgpt', planRoutes(plan));
+    adapters.set('chatgpt', new ChatGPTPlanUpstream(plan));
+  }
   if (cfg.providers.openai) {
     adapters.set(
       "openai",

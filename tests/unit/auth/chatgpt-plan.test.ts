@@ -1,0 +1,55 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Hono } from 'hono';
+import { ChatGPTPlan } from '@src/auth/chatgpt-plan.js';
+import { planRoutes } from '@src/routes/chatgpt-plan.js';
+import { ChatGPTPlanUpstream } from '@src/proxy/chatgpt-plan-upstream.js';
+import { UpstreamRouter } from '@src/proxy/upstream-router.js';
+
+const verify = vi.hoisted(() => vi.fn());
+vi.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: verify }));
+const origin = 'http://127.0.0.1:18080';
+const dir = mkdtempSync(join(tmpdir(), 'plan-'));
+afterEach(() => { vi.unstubAllGlobals(); rmSync(dir, { recursive: true, force: true }); });
+
+it('checks consent, binds callbacks, persists the registration and refreshes once', async () => {
+  const plan = new ChatGPTPlan(dir);
+  const adapter = new ChatGPTPlanUpstream(plan);
+  const router = new UpstreamRouter(new Map([['chatgpt', adapter]]), {}, 'codex');
+  expect(router.resolveMatch('chatgpt:test')).toEqual({ kind: 'adapter', adapter, resolvedModel: 'test' });
+  const app = new Hono().route('/auth/chatgpt', planRoutes(plan));
+  const base = `${origin}/auth/chatgpt`;
+  expect((await app.request(base)).status).toBe(200);
+  expect((await app.request(`${base}/start`, { method: 'POST' })).status).toBe(403);
+  const start = async () => {
+    const r = await app.request(`${base}/start`, { method: 'POST', headers: { origin } });
+    const q = new URL(r.headers.get('location')!).searchParams;
+    expect(q.get('agent_name_hint')).toBe('Codex Proxy');
+    verify.mockResolvedValue({ payload: { nonce: q.get('nonce'), sub: 'user' } });
+    return `${q.get('redirect_uri')}?code=test&client_id=registered&state=${q.get('state')}`;
+  };
+  const t = { access_token: 'test', refresh_token: 'rt', expires_in: 10, id_token: 'id', scope: 'openid' };
+  const send = vi.fn().mockImplementation(async () => Response.json(t));
+  vi.stubGlobal('fetch', send);
+  const first = await start();
+  expect((await app.request(first + 'wrong')).status).toBe(400);
+  expect(send).not.toHaveBeenCalled();
+  expect((await app.request(first)).status).toBe(400);
+  t.scope += ' chatgpt.tokens.use.direct';
+  const second = await start();
+  expect((await app.request(second)).status).toBe(200);
+  expect((await app.request(second)).status).toBe(400);
+  const restored = new ChatGPTPlan(dir);
+  expect(new URL(restored.start(origin)).searchParams.get('client_id')).toBe('registered');
+  t.expires_in = 3600;
+  await Promise.all([restored.access(), restored.access()]);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(send.mock.calls[2][1].body.get('grant_type')).toBe('refresh_token');
+  await new ChatGPTPlanUpstream(restored).createResponse({ model: 'test', input: [], store: true, stream: true }, new AbortController().signal);
+  expect(send.mock.calls[3][0]).toBe('https://api.openai.com/v1/responses');
+  expect(JSON.parse(send.mock.calls[3][1].body).store).toBe(false);
+  await restored.disconnect();
+  expect(new ChatGPTPlan(dir).status().connected).toBe(false);
+});

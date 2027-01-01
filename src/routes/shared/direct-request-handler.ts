@@ -108,6 +108,9 @@ async function createResponseWithTransportRetry(
 
 export async function handleDirectRequest(options: HandleDirectRequestOptions): Promise<Response> {
   const { c, upstream, req, fmt } = options;
+  if (upstream.tag === 'chatgpt-plan' && (c.get('authRole') !== 'master' || new URL(c.req.url).hostname !== '127.0.0.1')) {
+    return c.json(fmt.formatError(403, 'ChatGPT plan access requires a master key and the 127.0.0.1 endpoint.'), 403);
+  }
   const abortController = new AbortController();
   // addEventListener never fires for an already-aborted signal — a client
   // that aborted before reaching the handler must still stop work.

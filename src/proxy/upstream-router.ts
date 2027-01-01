@@ -69,6 +69,12 @@ export class UpstreamRouter {
   private resolveMatchInternal(model: string, seenAliases: Set<string>, preferredEntryId?: string): UpstreamRouteMatch {
     const explicitProvider = this.splitExplicitProvider(model);
 
+    // Explicit personal plan requests must never fall through to a paid API key.
+    if (explicitProvider?.tag === 'chatgpt') {
+      const adapter = this.adapters.get('chatgpt');
+      if (adapter?.tag === 'chatgpt-plan') return { kind: 'adapter', adapter, resolvedModel: explicitProvider.bareModel };
+    }
+
     if (this.apiKeyPool && this.adapterFactory) {
       for (const candidate of this.resolvePoolModelCandidates(model)) {
         const entries = explicitProvider?.tag === "antigravity"
