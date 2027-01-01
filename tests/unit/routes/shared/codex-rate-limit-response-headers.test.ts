@@ -29,16 +29,24 @@ const cachedQuota: CodexQuota = {
   },
 };
 
-function responseWithQuotaHeaders(upstreamHeaders: Headers, quota?: CodexQuota): Promise<Response> {
+function responseWithQuotaHeaders(upstreamHeaders: Headers, quota?: CodexQuota, userId: string | null = null): Promise<Response> {
   const app = new Hono();
   app.get("/", (c) => {
-    forwardCodexRateLimitHeaders(c, upstreamHeaders, quota);
+    forwardCodexRateLimitHeaders(c, upstreamHeaders, {accountId: "workspace", userId, cachedQuota: quota ?? null});
     return c.text("ok");
   });
   return app.request("/");
 }
 
 describe("forwardCodexRateLimitHeaders", () => {
+  it("identifies re-imports and separates users without leaking raw IDs", async () => {
+    const id = async (user: string | null) => (await responseWithQuotaHeaders(new Headers(), undefined, user)).headers.get("x-codex-account-id");
+    const first = await id("one");
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(await id("one")).toBe(first);
+    expect(await id("two")).not.toBe(first);
+    expect(await id(null)).toBeNull();
+  });
   it("uses cached WebSocket quota when the upstream response has no quota headers", async () => {
     const response = await responseWithQuotaHeaders(new Headers(), cachedQuota);
 

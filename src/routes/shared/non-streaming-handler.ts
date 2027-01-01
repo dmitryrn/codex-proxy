@@ -161,7 +161,7 @@ export async function handleNonStreaming(options: HandleNonStreamingOptions): Pr
       forwardCodexRateLimitHeaders(
         c,
         currentRawResponse.headers,
-        accountPool.getEntry(currentEntryId)?.cachedQuota,
+        accountPool.getEntry(currentEntryId),
       );
       relayCodexTurnState(c, currentRawResponse, fmt.tag);
       return c.json(result.response);

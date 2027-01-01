@@ -82,7 +82,7 @@ export function handleStreaming(options: HandleStreamingOptions): Response {
   forwardCodexRateLimitHeaders(
     c,
     response.headers,
-    accountPool.getEntry(entryId)?.cachedQuota,
+    accountPool.getEntry(entryId),
   );
   relayCodexTurnState(c, response, fmt.tag);
 

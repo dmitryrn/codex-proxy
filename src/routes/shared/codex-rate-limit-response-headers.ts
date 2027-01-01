@@ -1,5 +1,6 @@
 import type { Context } from "hono";
-import type { CodexQuota } from "../../auth/types.js";
+import { createHash } from "node:crypto";
+import type { AccountEntry, CodexQuota } from "../../auth/types.js";
 
 const CODEX_RATE_LIMIT_RESPONSE_HEADERS = [
   "x-codex-primary-used-percent",
@@ -27,8 +28,14 @@ const CODEX_RATE_LIMIT_RESPONSE_HEADERS = [
 export function forwardCodexRateLimitHeaders(
   c: Context,
   upstreamHeaders: Headers,
-  cachedQuota?: CodexQuota | null,
+  entry?: Pick<AccountEntry, "accountId" | "userId" | "cachedQuota"> | null,
 ): void {
+  // The local registry ID changes on re-import. Keep raw identities private.
+  if (entry?.accountId && entry.userId) {
+    const id = createHash("sha256").update(JSON.stringify([entry.accountId, entry.userId])).digest("hex").slice(0, 32);
+    c.header("x-codex-account-id", id);
+  }
+  const cachedQuota = entry?.cachedQuota;
   const forwarded = new Set<string>();
   for (const name of CODEX_RATE_LIMIT_RESPONSE_HEADERS) {
     const value = upstreamHeaders.get(name);
